@@ -2,13 +2,15 @@ import { Router, type CookieOptions, type Response } from 'express';
 import type { Role } from '@prisma/client';
 import { env } from '../config/env.js';
 import { loginSchema, registerSchema } from '../schemas/auth.schema.js';
-import {
-  authenticateUser,
-  getPublicUserById,
-  registerUser,
-} from '../services/auth.service.js';
+import { authenticateUser, getPublicUserById, registerUser } from '../services/auth.service.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../lib/tokens.js';
+import {
+  consumeRefreshToken,
+  revokeRefreshToken,
+  storeRefreshToken,
+} from '../services/refreshToken.service.js';
 import { requireAuth } from '../middlewares/auth.js';
+import { authRateLimiter } from '../middlewares/rateLimit.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const authRouter = Router();
@@ -34,20 +36,26 @@ function setRefreshCookie(res: Response, token: string) {
   res.cookie(REFRESH_COOKIE, token, { ...baseCookieOptions, maxAge: REFRESH_MAX_AGE_MS });
 }
 
-authRouter.post('/register', async (req, res) => {
+function clearRefreshCookie(res: Response) {
+  res.clearCookie(REFRESH_COOKIE, baseCookieOptions);
+}
+
+authRouter.post('/register', authRateLimiter, async (req, res) => {
   const input = registerSchema.parse(req.body);
   const user = await registerUser(input);
   const { accessToken, refreshToken } = issueTokens(user);
 
+  await storeRefreshToken(user.id, refreshToken);
   setRefreshCookie(res, refreshToken);
   res.status(201).json({ user, accessToken });
 });
 
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', authRateLimiter, async (req, res) => {
   const input = loginSchema.parse(req.body);
   const user = await authenticateUser(input);
   const { accessToken, refreshToken } = issueTokens(user);
 
+  await storeRefreshToken(user.id, refreshToken);
   setRefreshCookie(res, refreshToken);
   res.json({ user, accessToken });
 });
@@ -58,22 +66,36 @@ authRouter.post('/refresh', async (req, res) => {
     throw new HttpError(401, 'Sesi tidak ditemukan');
   }
 
-  let payload;
   try {
-    payload = verifyRefreshToken(token);
+    verifyRefreshToken(token);
   } catch {
+    clearRefreshCookie(res);
     throw new HttpError(401, 'Sesi tidak valid atau kedaluwarsa');
   }
 
-  const user = await getPublicUserById(payload.sub);
+  // Rotasi token: token lama dicabut, token baru diterbitkan. Bila token yang
+  // sudah dicabut dipakai ulang, seluruh sesi pengguna dicabut (deteksi reuse).
+  const result = await consumeRefreshToken(token);
+  if (result.status !== 'ok') {
+    clearRefreshCookie(res);
+    throw new HttpError(401, 'Sesi tidak valid, silakan masuk kembali');
+  }
+
+  const user = await getPublicUserById(result.userId);
   const { accessToken, refreshToken } = issueTokens(user);
 
+  await storeRefreshToken(user.id, refreshToken);
   setRefreshCookie(res, refreshToken);
   res.json({ user, accessToken });
 });
 
-authRouter.post('/logout', (_req, res) => {
-  res.clearCookie(REFRESH_COOKIE, baseCookieOptions);
+authRouter.post('/logout', async (req, res) => {
+  const token = req.cookies?.[REFRESH_COOKIE];
+  if (token) {
+    await revokeRefreshToken(token);
+  }
+
+  clearRefreshCookie(res);
   res.json({ success: true });
 });
 

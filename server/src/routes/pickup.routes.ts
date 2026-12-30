@@ -11,8 +11,11 @@ import {
   updatePickup,
 } from '../services/pickup.service.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
+import { paginationQuerySchema } from '../utils/pagination.js';
 
 export const pickupRouter = Router();
+
+const listQuerySchema = pickupListQuerySchema.extend(paginationQuerySchema.shape);
 
 pickupRouter.use(requireAuth);
 
@@ -25,15 +28,17 @@ pickupRouter.post('/', async (req, res) => {
 
 // Daftar permintaan: nasabah melihat miliknya, petugas/admin melihat semua.
 pickupRouter.get('/', async (req, res) => {
-  const query = pickupListQuerySchema.parse(req.query);
-  const pickups = await listPickups({
+  const query = listQuerySchema.parse(req.query);
+  const result = await listPickups({
     requesterId: req.user!.id,
     requesterRole: req.user!.role,
     userId: query.userId,
     status: query.status,
+    cursor: query.cursor,
+    limit: query.limit,
   });
 
-  res.json({ pickups });
+  res.json(result);
 });
 
 // Memperbarui status/jadwal — hanya PETUGAS/ADMIN.

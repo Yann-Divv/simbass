@@ -1,9 +1,18 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { createDepositSchema } from '../schemas/deposit.schema.js';
-import { createDeposit, getDepositById, listDeposits } from '../services/deposit.service.js';
+import {
+  cancelDeposit,
+  createDeposit,
+  getDepositById,
+  listDeposits,
+} from '../services/deposit.service.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
+import { paginationQuerySchema } from '../utils/pagination.js';
 
 export const depositRouter = Router();
+
+const listQuerySchema = paginationQuerySchema.extend({ userId: z.string().optional() });
 
 depositRouter.use(requireAuth);
 
@@ -16,13 +25,16 @@ depositRouter.post('/', requireRole('PETUGAS', 'ADMIN'), async (req, res) => {
 
 // Daftar setoran: nasabah melihat miliknya, petugas/admin melihat semua.
 depositRouter.get('/', async (req, res) => {
-  const deposits = await listDeposits({
+  const query = listQuerySchema.parse(req.query);
+  const result = await listDeposits({
     requesterId: req.user!.id,
     requesterRole: req.user!.role,
-    userId: typeof req.query.userId === 'string' ? req.query.userId : undefined,
+    userId: query.userId,
+    cursor: query.cursor,
+    limit: query.limit,
   });
 
-  res.json({ deposits });
+  res.json(result);
 });
 
 depositRouter.get('/:id', async (req, res) => {
@@ -31,5 +43,11 @@ depositRouter.get('/:id', async (req, res) => {
     role: req.user!.role,
   });
 
+  res.json({ deposit });
+});
+
+// Membatalkan setoran & menarik kembali saldo/poin — hanya PETUGAS/ADMIN.
+depositRouter.post('/:id/cancel', requireRole('PETUGAS', 'ADMIN'), async (req, res) => {
+  const deposit = await cancelDeposit(String(req.params.id));
   res.json({ deposit });
 });

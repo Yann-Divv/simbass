@@ -1,18 +1,17 @@
 import type { PickupStatus, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../utils/httpError.js';
+import { createWithUniqueCode } from '../utils/code.js';
+import { cursorArgs, toPage } from '../utils/pagination.js';
 import type { CreatePickupInput, UpdatePickupInput } from '../schemas/pickup.schema.js';
 
-function generateCode(prefix: string) {
-  const now = new Date();
-  const ymd = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('');
-  const random = Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `${prefix}-${ymd}-${random}`;
-}
+/** Transisi status penjemputan yang diizinkan. */
+const PICKUP_TRANSITIONS: Record<PickupStatus, PickupStatus[]> = {
+  PENDING: ['SCHEDULED', 'CANCELLED'],
+  SCHEDULED: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
 
 const pickupInclude = {
   user: { select: { id: true, name: true, email: true, phone: true } },
@@ -32,22 +31,27 @@ export async function createPickup(
     throw new HttpError(400, 'Nasabah wajib dipilih');
   }
 
-  const nasabah = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+  const nasabah = await prisma.user.findFirst({
+    where: { id: userId, role: 'NASABAH' },
+    select: { id: true },
+  });
   if (!nasabah) {
     throw new HttpError(404, 'Nasabah tidak ditemukan');
   }
 
-  return prisma.pickupRequest.create({
-    data: {
-      code: generateCode('PKP'),
-      userId: nasabah.id,
-      address: input.address,
-      scheduledAt: input.scheduledAt ?? null,
-      note: input.note ?? null,
-      status: 'PENDING',
-    },
-    include: pickupInclude,
-  });
+  return createWithUniqueCode('PKP', (code) =>
+    prisma.pickupRequest.create({
+      data: {
+        code,
+        userId: nasabah.id,
+        address: input.address,
+        scheduledAt: input.scheduledAt ?? null,
+        note: input.note ?? null,
+        status: 'PENDING',
+      },
+      include: pickupInclude,
+    }),
+  );
 }
 
 export async function listPickups(params: {
@@ -55,8 +59,10 @@ export async function listPickups(params: {
   requesterRole: Role;
   userId?: string;
   status?: PickupStatus;
+  cursor?: string;
+  limit: number;
 }) {
-  return prisma.pickupRequest.findMany({
+  const rows = await prisma.pickupRequest.findMany({
     where: {
       ...(params.requesterRole === 'NASABAH'
         ? { userId: params.requesterId }
@@ -66,9 +72,12 @@ export async function listPickups(params: {
       ...(params.status ? { status: params.status } : {}),
     },
     orderBy: { createdAt: 'desc' },
-    take: 100,
+    ...cursorArgs(params.cursor, params.limit),
     include: pickupInclude,
   });
+
+  const { items, nextCursor } = toPage(rows, params.limit);
+  return { pickups: items, nextCursor };
 }
 
 export async function getPickupById(id: string, requester: { id: string; role: Role }) {
@@ -87,10 +96,23 @@ export async function getPickupById(id: string, requester: { id: string; role: R
 
 /** Memperbarui status/jadwal/catatan penjemputan (khusus petugas/admin). */
 export async function updatePickup(id: string, input: UpdatePickupInput) {
-  const pickup = await prisma.pickupRequest.findUnique({ where: { id }, select: { id: true } });
+  const pickup = await prisma.pickupRequest.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
 
   if (!pickup) {
     throw new HttpError(404, 'Permintaan penjemputan tidak ditemukan');
+  }
+
+  // Validasi transisi status agar alur tidak melompat (PENDING → SCHEDULED → COMPLETED).
+  if (input.status && input.status !== pickup.status) {
+    if (!PICKUP_TRANSITIONS[pickup.status].includes(input.status)) {
+      throw new HttpError(
+        400,
+        `Status tidak dapat diubah dari ${pickup.status} ke ${input.status}`,
+      );
+    }
   }
 
   return prisma.pickupRequest.update({

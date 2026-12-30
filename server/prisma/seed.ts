@@ -45,7 +45,12 @@ async function main() {
 
   const users = [
     { name: 'Admin SIMBAS', email: 'admin@simbas.id', role: 'ADMIN' as const, unitId: unit.id },
-    { name: 'Petugas Lapangan', email: 'petugas@simbas.id', role: 'PETUGAS' as const, unitId: unit.id },
+    {
+      name: 'Petugas Lapangan',
+      email: 'petugas@simbas.id',
+      role: 'PETUGAS' as const,
+      unitId: unit.id,
+    },
     {
       name: 'Nasabah Contoh',
       email: 'nasabah@simbas.id',
@@ -64,7 +69,11 @@ async function main() {
     });
   }
 
-  console.log('Seed selesai: 1 unit, %d jenis sampah, %d pengguna.', WASTE_TYPES.length, users.length);
+  console.log(
+    'Seed selesai: 1 unit, %d jenis sampah, %d pengguna.',
+    WASTE_TYPES.length,
+    users.length,
+  );
 }
 
 main()
