@@ -23,6 +23,7 @@ userRouter.get('/', requireAuth, requireRole('PETUGAS', 'ADMIN'), async (req, re
       phone: true,
       role: true,
       balance: true,
+      points: true,
       unitId: true,
       createdAt: true,
     },

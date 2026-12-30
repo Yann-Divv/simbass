@@ -11,6 +11,10 @@ import Withdrawals from './pages/Withdrawals';
 import WithdrawalNew from './pages/WithdrawalNew';
 import Pickups from './pages/Pickups';
 import PickupNew from './pages/PickupNew';
+import Nasabah from './pages/Nasabah';
+import WasteTypes from './pages/WasteTypes';
+import Reports from './pages/Reports';
+import Points from './pages/Points';
 import NotFound from './pages/NotFound';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -89,6 +93,38 @@ export default function App() {
         element={
           <ProtectedRoute>
             <PickupNew />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/nasabah"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <Nasabah />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/waste-types"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <WasteTypes />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <Reports />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/points"
+        element={
+          <ProtectedRoute>
+            <Points />
           </ProtectedRoute>
         }
       />

@@ -20,6 +20,7 @@ export interface AuthUser {
   address: string | null;
   role: Role;
   balance: number;
+  points: number;
   unitId: string | null;
   createdAt: string;
 }

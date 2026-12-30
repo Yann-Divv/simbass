@@ -31,7 +31,7 @@ digital, pengelolaan sampah menjadi lebih terukur, transparan, dan bernilai ekon
 simbas-website/
 ├── client/               # Frontend (Vite + React)
 │   └── src/
-│       ├── pages/        # Landing, Login, Register, Dashboard, Admin, Ledger, Deposits, Withdrawals, Pickups
+│       ├── pages/        # Landing, Login, Dashboard, Admin, Ledger, Deposits, Withdrawals, Pickups, Nasabah, WasteTypes, Reports, Points
 │       ├── components/   # ProtectedRoute, AppShell
 │       ├── context/      # AuthContext
 │       ├── lib/          # axios instance, format, tipe
@@ -115,6 +115,7 @@ Skema Prisma ada di `server/prisma/schema.prisma`. Ringkasannya:
 | `DepositItem`   | Rincian per jenis sampah dalam satu setoran                                |
 | `Withdrawal`    | Pengajuan penarikan saldo oleh nasabah                                     |
 | `LedgerEntry`   | Buku besar saldo; **sumber kebenaran** saldo (`balanceAfter`)              |
+| `PointEntry`    | Buku poin reward; **sumber kebenaran** poin (`balanceAfter`)               |
 | `PickupRequest` | Permintaan penjemputan sampah ke alamat nasabah                            |
 
 **Arsitektur saldo (ledger-based):** setiap perubahan saldo dicatat sebagai baris
@@ -122,6 +123,12 @@ Skema Prisma ada di `server/prisma/schema.prisma`. Ringkasannya:
 `balanceAfter`. Kolom `User.balance` hanya cache untuk mempercepat pembacaan dan
 selalu diperbarui bersama entri ledger di dalam satu `prisma.$transaction`,
 sehingga integritas dan transparansi saldo terjaga.
+
+**Arsitektur poin (reward):** poin dicatat sebagai baris `PointEntry` (paralel dengan
+`LedgerEntry`, terpisah dari saldo rupiah) beserta `balanceAfter`. Poin diperoleh
+otomatis dari setoran dengan rasio **1 poin per Rp1.000** nilai setoran
+(`Math.floor(totalAmount / 1000)`). Kolom `User.points` hanya cache; penambahan poin
+dan entri `PointEntry` ditulis dalam transaksi setoran yang sama.
 
 ## API
 
@@ -182,7 +189,8 @@ Contoh mencatat penarikan (`POST /api/withdrawals`):
 Setiap setoran & penarikan dijalankan dalam satu transaksi database:
 
 - **Setoran** membuat `Deposit` + `DepositItem`, menambah `User.balance` secara atomik
-  (`increment`), lalu menulis satu `LedgerEntry` (`type: DEPOSIT`) sebagai sumber kebenaran saldo.
+  (`increment`), menulis satu `LedgerEntry` (`type: DEPOSIT`) sebagai sumber kebenaran saldo,
+  serta menambah `User.points` + satu `PointEntry` (1 poin per Rp1.000) di transaksi yang sama.
 - **Penarikan** memotong `User.balance` secara atomik dengan pengecekan saldo cukup
   (`updateMany ... where balance >= amount`, mencegah saldo negatif), lalu menulis satu
   `LedgerEntry` (`type: WITHDRAWAL`, `amount` negatif). Saldo berkurang seketika saat petugas
@@ -209,10 +217,70 @@ Contoh mengajukan penjemputan (`POST /api/pickups`):
 
 Permintaan baru berstatus `PENDING`; petugas/admin menetapkan jadwal dan mengubah statusnya.
 
+### Master data (jenis sampah & nasabah)
+
+| Method | Endpoint           | Akses           | Keterangan                                            |
+| ------ | ------------------ | --------------- | ----------------------------------------------------- |
+| POST   | `/waste-types`     | ADMIN           | Tambah jenis sampah (nama, harga/kg, satuan, status)  |
+| PATCH  | `/waste-types/:id` | ADMIN           | Ubah jenis sampah / aktif-nonaktifkan                 |
+| GET    | `/users?role=`     | PETUGAS / ADMIN | Daftar pengguna (mis. `?role=NASABAH`) untuk kelola   |
+
+Jenis sampah tidak dihapus melainkan dinonaktifkan (`isActive: false`) agar riwayat
+setoran lama tetap utuh. Nama jenis sampah unik (duplikat → `409`).
+
+### Laporan & statistik
+
+| Method | Endpoint            | Akses           | Keterangan                                                        |
+| ------ | ------------------- | --------------- | ----------------------------------------------------------------- |
+| GET    | `/reports/summary`  | PETUGAS / ADMIN | Ringkasan: total setoran (jumlah/berat/nilai), penarikan, saldo bersih, jumlah nasabah, jenis aktif, tren setoran 30 hari, jenis sampah teratas, status penjemputan |
+
+`GET /api/reports/summary` mengembalikan objek `summary` siap pakai untuk dashboard:
+
+```json
+{
+  "totals": {
+    "deposits": { "count": 2, "weight": 6.5, "amount": 10000 },
+    "withdrawals": { "count": 1, "amount": 3000 },
+    "netAmount": 7000
+  },
+  "nasabahCount": 3,
+  "activeWasteTypes": 6,
+  "pickupsByStatus": { "PENDING": 1, "SCHEDULED": 0, "COMPLETED": 1, "CANCELLED": 0 },
+  "depositsByDay": [{ "date": "2026-12-30", "count": 2, "weight": 6.5, "amount": 10000 }],
+  "topWasteTypes": [{ "name": "Botol Kaca", "weight": 3.5, "amount": 5000 }]
+}
+```
+
+### Poin & reward
+
+| Method | Endpoint   | Akses          | Keterangan                                                          |
+| ------ | ---------- | -------------- | ------------------------------------------------------------------- |
+| GET    | `/points`  | Terautentikasi | Total & riwayat poin; nasabah melihat miliknya, petugas/admin dapat filter `?userId=` |
+
+Poin diperoleh **otomatis dari setoran** (1 poin per Rp1.000 nilai setoran). Contoh respons:
+
+```json
+{
+  "user": { "id": "<id-nasabah>", "name": "Budi", "points": 10 },
+  "entries": [
+    {
+      "id": "<id-entri>",
+      "amount": 10,
+      "balanceAfter": 10,
+      "description": "Poin dari setoran DEP-20261230-0001",
+      "createdAt": "2026-12-30T15:20:00.000Z"
+    }
+  ]
+}
+```
+
+Saat ini poin bersifat akumulatif (belum ada penukaran hadiah); `PointEntry` disiapkan
+sebagai basis modul penukaran reward berikutnya.
+
 ## Selanjutnya
 
-- Modul reward dan laporan
-- Halaman pengelolaan di panel admin (nasabah, harga sampah, laporan)
+- Modul penukaran poin/reward (katalog hadiah, penukaran), notifikasi, dan ekspor laporan (CSV/PDF)
+- (Opsional) CRUD nasabah oleh admin
 
 ## Lisensi
 

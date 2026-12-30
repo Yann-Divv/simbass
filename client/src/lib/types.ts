@@ -15,6 +15,7 @@ export interface UserSummary {
   phone?: string | null;
   role: Role;
   balance: number;
+  points: number;
 }
 
 export interface DepositItem {
@@ -59,6 +60,20 @@ export interface UserBalance {
   balance: number;
 }
 
+export interface PointEntry {
+  id: string;
+  amount: number;
+  balanceAfter: number;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface UserPoints {
+  id: string;
+  name: string;
+  points: number;
+}
+
 export type WithdrawalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
 
 export interface Withdrawal {
@@ -85,4 +100,17 @@ export interface PickupRequest {
   note: string | null;
   createdAt: string;
   user: { id: string; name: string; email: string; phone: string | null };
+}
+
+export interface ReportSummary {
+  totals: {
+    deposits: { count: number; weight: number; amount: number };
+    withdrawals: { count: number; amount: number };
+    netAmount: number;
+  };
+  nasabahCount: number;
+  activeWasteTypes: number;
+  pickupsByStatus: Record<PickupStatus, number>;
+  depositsByDay: { date: string; count: number; weight: number; amount: number }[];
+  topWasteTypes: { name: string; weight: number; amount: number }[];
 }

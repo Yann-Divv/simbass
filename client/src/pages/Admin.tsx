@@ -7,6 +7,7 @@ import {
   ClipboardList,
   ArrowUpFromLine,
   Truck,
+  Coins,
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -15,9 +16,10 @@ const MENU = [
   { icon: ClipboardList, label: 'Kelola Setoran', to: '/deposits' },
   { icon: ArrowUpFromLine, label: 'Penarikan Saldo', to: '/withdrawals' },
   { icon: Truck, label: 'Penjemputan', to: '/pickups' },
-  { icon: Users, label: 'Data Nasabah' },
-  { icon: Recycle, label: 'Jenis & Harga Sampah' },
-  { icon: BarChart3, label: 'Laporan' },
+  { icon: Coins, label: 'Poin Reward', to: '/points' },
+  { icon: Users, label: 'Data Nasabah', to: '/nasabah' },
+  { icon: Recycle, label: 'Jenis & Harga Sampah', to: '/waste-types' },
+  { icon: BarChart3, label: 'Laporan', to: '/reports' },
 ];
 
 export default function Admin() {

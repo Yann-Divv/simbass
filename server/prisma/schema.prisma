@@ -61,12 +61,16 @@ model User {
   /// Cache saldo (sumber kebenaran tetap LedgerEntry). Satuan rupiah.
   balance Int @default(0)
 
+  /// Cache poin reward (sumber kebenaran tetap PointEntry).
+  points Int @default(0)
+
   unitId String?
   unit   Unit?   @relation(fields: [unitId], references: [id])
 
   depositsMade     Deposit[]     @relation("NasabahDeposits")
   depositsVerified Deposit[]     @relation("OfficerDeposits")
   ledgerEntries    LedgerEntry[]
+  pointEntries     PointEntry[]
   withdrawals      Withdrawal[]
   pickupRequests   PickupRequest[]
 
@@ -123,6 +127,7 @@ model Deposit {
 
   items       DepositItem[]
   ledgerEntry LedgerEntry?
+  pointEntry  PointEntry?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -190,6 +195,26 @@ model LedgerEntry {
   deposit      Deposit?   @relation(fields: [depositId], references: [id])
   withdrawalId String?    @unique
   withdrawal   Withdrawal? @relation(fields: [withdrawalId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+/// Buku poin reward nasabah. Poin diperoleh otomatis dari setoran sampah.
+model PointEntry {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  amount       Int
+  balanceAfter Int
+  description  String?
+
+  depositId String?  @unique
+  deposit   Deposit? @relation(fields: [depositId], references: [id])
 
   createdAt DateTime @default(now())
 

@@ -11,6 +11,7 @@ const publicUserSelect = {
   address: true,
   role: true,
   balance: true,
+  points: true,
   unitId: true,
   createdAt: true,
 } as const;

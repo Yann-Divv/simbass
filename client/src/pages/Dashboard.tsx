@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Truck,
+  Coins,
   LogOut,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +15,7 @@ const MENU = [
   { icon: ArrowDownToLine, label: 'Setoran Sampah', to: '/deposits' },
   { icon: ArrowUpFromLine, label: 'Penarikan Saldo', to: '/withdrawals' },
   { icon: Truck, label: 'Permintaan Penjemputan', to: '/pickups' },
+  { icon: Coins, label: 'Poin Reward', to: '/points' },
 ];
 
 const rupiah = new Intl.NumberFormat('id-ID', {
@@ -54,10 +56,18 @@ export default function Dashboard() {
       </header>
       <main className="max-w-5xl mx-auto p-4 sm:p-6">
         <div className="bg-white rounded-2xl shadow p-6 mb-6">
-          <p className="text-gray-500 text-sm">Saldo tabungan</p>
-          <p className="text-3xl font-bold text-green-600">{rupiah.format(user?.balance ?? 0)}</p>
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <p className="text-gray-500 text-sm">Saldo tabungan</p>
+              <p className="text-3xl font-bold text-green-600">{rupiah.format(user?.balance ?? 0)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-gray-500 text-sm">Poin reward</p>
+              <p className="text-3xl font-bold text-amber-500">{user?.points ?? 0}</p>
+            </div>
+          </div>
           <p className="text-gray-400 text-sm mt-2">
-            Saldo bersumber dari buku besar (ledger) transaksi Anda.
+            Saldo bersumber dari buku besar (ledger) transaksi Anda. Poin diperoleh otomatis dari setiap setoran.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">

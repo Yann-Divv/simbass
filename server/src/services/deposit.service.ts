@@ -7,6 +7,9 @@ function round2(value: number) {
   return Math.round(value * 100) / 100;
 }
 
+/** Rasio poin reward: 1 poin per Rp1.000 nilai setoran. */
+const RUPIAH_PER_POINT = 1000;
+
 function generateCode(prefix: string) {
   const now = new Date();
   const ymd = [
@@ -64,6 +67,7 @@ export async function createDeposit(input: CreateDepositInput, officerId: string
 
     const totalWeight = round2(items.reduce((sum, item) => sum + item.weight, 0));
     const totalAmount = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const pointsEarned = Math.floor(totalAmount / RUPIAH_PER_POINT);
 
     const deposit = await tx.deposit.create({
       data: {
@@ -80,11 +84,14 @@ export async function createDeposit(input: CreateDepositInput, officerId: string
       include: depositInclude,
     });
 
-    // `increment` bersifat atomik sehingga `balanceAfter` selalu akurat.
+    // `increment` bersifat atomik sehingga `balanceAfter` saldo & poin selalu akurat.
     const updatedUser = await tx.user.update({
       where: { id: nasabah.id },
-      data: { balance: { increment: totalAmount } },
-      select: { balance: true },
+      data: {
+        balance: { increment: totalAmount },
+        ...(pointsEarned > 0 ? { points: { increment: pointsEarned } } : {}),
+      },
+      select: { balance: true, points: true },
     });
 
     await tx.ledgerEntry.create({
@@ -97,6 +104,19 @@ export async function createDeposit(input: CreateDepositInput, officerId: string
         depositId: deposit.id,
       },
     });
+
+    // Poin reward otomatis dari nilai setoran (buku poin terpisah dari saldo).
+    if (pointsEarned > 0) {
+      await tx.pointEntry.create({
+        data: {
+          userId: nasabah.id,
+          amount: pointsEarned,
+          balanceAfter: updatedUser.points,
+          description: `Poin dari setoran ${deposit.code}`,
+          depositId: deposit.id,
+        },
+      });
+    }
 
     return deposit;
   });
