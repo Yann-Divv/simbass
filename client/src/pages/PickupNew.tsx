@@ -26,7 +26,7 @@ export default function PickupNew() {
     (async () => {
       try {
         const { data } = await api.get<{ users: UserSummary[] }>('/users', {
-          params: { role: 'NASABAH' },
+          params: { role: 'NASABAH', limit: 100 },
         });
         if (active) setNasabah(data.users);
       } catch (err) {
@@ -69,9 +69,17 @@ export default function PickupNew() {
   }
 
   return (
-    <AppShell title="Ajukan Penjemputan" subtitle="Minta penjemputan sampah ke lokasi Anda" tone="dark">
+    <AppShell
+      title="Ajukan Penjemputan"
+      subtitle="Minta penjemputan sampah ke lokasi Anda"
+      tone="dark"
+    >
       <form onSubmit={handleSubmit} className="space-y-6">
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+            {error}
+          </p>
+        )}
 
         <div className="bg-white rounded-2xl shadow p-5 space-y-4">
           {isOfficer && (

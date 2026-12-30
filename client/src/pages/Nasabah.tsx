@@ -9,9 +9,13 @@ interface NasabahRow extends UserSummary {
   createdAt: string;
 }
 
+const PAGE_SIZE = 20;
+
 export default function Nasabah() {
   const [users, setUsers] = useState<NasabahRow[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,10 +23,13 @@ export default function Nasabah() {
 
     (async () => {
       try {
-        const { data } = await api.get<{ users: NasabahRow[] }>('/users', {
-          params: { role: 'NASABAH' },
-        });
-        if (active) setUsers(data.users);
+        const { data } = await api.get<{ users: NasabahRow[]; nextCursor: string | null }>(
+          '/users',
+          { params: { role: 'NASABAH', limit: PAGE_SIZE } },
+        );
+        if (!active) return;
+        setUsers(data.users);
+        setNextCursor(data.nextCursor);
       } catch (err) {
         if (active) setError(getApiErrorMessage(err, 'Gagal memuat data nasabah.'));
       } finally {
@@ -35,11 +42,32 @@ export default function Nasabah() {
     };
   }, []);
 
+  async function handleLoadMore() {
+    if (!nextCursor) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const { data } = await api.get<{ users: NasabahRow[]; nextCursor: string | null }>('/users', {
+        params: { role: 'NASABAH', cursor: nextCursor, limit: PAGE_SIZE },
+      });
+      setUsers((prev) => [...prev, ...data.users]);
+      setNextCursor(data.nextCursor);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal memuat lebih banyak data nasabah.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   return (
-    <AppShell title="Data Nasabah" subtitle={`${users.length} nasabah terdaftar`} tone="dark">
+    <AppShell title="Data Nasabah" subtitle={`${users.length} nasabah ditampilkan`} tone="dark">
       {loading && <p className="text-gray-500">Memuat data nasabah...</p>}
 
-      {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && users.length === 0 && (
         <div className="bg-white rounded-2xl shadow p-6 text-gray-500">Belum ada nasabah.</div>
@@ -76,6 +104,19 @@ export default function Nasabah() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {nextCursor && (
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="px-5 py-2.5 rounded-full font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 transition-colors"
+          >
+            {loadingMore ? 'Memuat...' : 'Muat lebih banyak'}
+          </button>
         </div>
       )}
     </AppShell>

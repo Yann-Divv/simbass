@@ -37,7 +37,9 @@ export default function DepositNew() {
     (async () => {
       try {
         const [usersRes, wasteRes] = await Promise.all([
-          api.get<{ users: UserSummary[] }>('/users', { params: { role: 'NASABAH' } }),
+          api.get<{ users: UserSummary[] }>('/users', {
+            params: { role: 'NASABAH', limit: 100 },
+          }),
           api.get<{ wasteTypes: WasteType[] }>('/waste-types'),
         ]);
         if (!active) return;
@@ -132,14 +134,14 @@ export default function DepositNew() {
       {!loading && (
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+            <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+              {error}
+            </p>
           )}
 
           <div className="bg-white rounded-2xl shadow p-5 space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Nasabah
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nasabah</label>
               <select
                 value={userId}
                 onChange={(event) => setUserId(event.target.value)}
@@ -153,9 +155,7 @@ export default function DepositNew() {
                 ))}
               </select>
               {nasabah.length === 0 && (
-                <p className="text-xs text-amber-600 mt-1">
-                  Belum ada nasabah terdaftar.
-                </p>
+                <p className="text-xs text-amber-600 mt-1">Belum ada nasabah terdaftar.</p>
               )}
             </div>
           </div>
@@ -190,7 +190,11 @@ export default function DepositNew() {
                     >
                       <option value="">Pilih jenis...</option>
                       {wasteTypes.map((wasteType) => (
-                        <option key={wasteType.id} value={wasteType.id} disabled={!wasteType.isActive}>
+                        <option
+                          key={wasteType.id}
+                          value={wasteType.id}
+                          disabled={!wasteType.isActive}
+                        >
                           {wasteType.name} &middot; {rupiah.format(wasteType.pricePerKg)}/kg
                           {!wasteType.isActive ? ' (nonaktif)' : ''}
                         </option>
@@ -251,7 +255,8 @@ export default function DepositNew() {
 
             <div className="border-t border-gray-100 pt-4 flex items-center justify-between">
               <div className="text-sm text-gray-500">
-                Total berat: <span className="font-medium text-gray-800">{totals.totalWeight} kg</span>
+                Total berat:{' '}
+                <span className="font-medium text-gray-800">{totals.totalWeight} kg</span>
               </div>
               <div className="text-right">
                 <p className="text-xs text-gray-500">Total nilai</p>

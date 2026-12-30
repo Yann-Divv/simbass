@@ -39,8 +39,16 @@ const NAV_ITEMS = ['home', 'tentang', 'layanan', 'harga', 'kontak'];
 
 const FEATURES: Feature[] = [
   { icon: Recycle, title: 'Kelola Sampah', desc: 'Tukar sampah Anda menjadi uang dengan mudah' },
-  { icon: TrendingUp, title: 'Tabungan Digital', desc: 'Pantau saldo dan transaksi secara real-time' },
-  { icon: Leaf, title: 'Ramah Lingkungan', desc: 'Berkontribusi untuk lingkungan yang lebih bersih' },
+  {
+    icon: TrendingUp,
+    title: 'Tabungan Digital',
+    desc: 'Pantau saldo dan transaksi secara real-time',
+  },
+  {
+    icon: Leaf,
+    title: 'Ramah Lingkungan',
+    desc: 'Berkontribusi untuk lingkungan yang lebih bersih',
+  },
   { icon: Award, title: 'Reward Menarik', desc: 'Dapatkan poin dan hadiah istimewa' },
 ];
 
@@ -85,7 +93,9 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50">
       {/* Navbar */}
-      <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white shadow-lg' : 'bg-transparent'}`}>
+      <nav
+        className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white shadow-lg' : 'bg-transparent'}`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-2">
@@ -110,7 +120,10 @@ export default function Landing() {
                   {item}
                 </button>
               ))}
-              <Link to="/login" className="font-medium text-gray-700 hover:text-green-600 transition-colors">
+              <Link
+                to="/login"
+                className="font-medium text-gray-700 hover:text-green-600 transition-colors"
+              >
                 Masuk
               </Link>
               <Link
@@ -122,10 +135,7 @@ export default function Landing() {
             </div>
 
             {/* Mobile Menu Button */}
-            <button
-              className="md:hidden"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            >
+            <button className="md:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
               {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
           </div>
@@ -168,10 +178,14 @@ export default function Landing() {
             <div className="space-y-6">
               <h1 className="text-5xl md:text-6xl font-bold leading-tight">
                 Sampah Anda,
-                <span className="bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent"> Berkah untuk Masa Depan</span>
+                <span className="bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent">
+                  {' '}
+                  Berkah untuk Masa Depan
+                </span>
               </h1>
               <p className="text-xl text-gray-600">
-                Bergabunglah dengan SIMBAS dan ubah sampah menjadi tabungan. Lindungi lingkungan, raih manfaat finansial.
+                Bergabunglah dengan SIMBAS dan ubah sampah menjadi tabungan. Lindungi lingkungan,
+                raih manfaat finansial.
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link
@@ -222,16 +236,21 @@ export default function Landing() {
           <div className="text-center mb-16">
             <h2 className="text-4xl font-bold mb-4">Tentang SIMBAS</h2>
             <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              Sistem Informasi Bank Sampah yang menghubungkan masyarakat dengan pengelolaan sampah yang berkelanjutan
+              Sistem Informasi Bank Sampah yang menghubungkan masyarakat dengan pengelolaan sampah
+              yang berkelanjutan
             </p>
           </div>
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
               <p className="text-gray-700 leading-relaxed">
-                SIMBAS hadir sebagai solusi inovatif dalam pengelolaan sampah rumah tangga. Kami percaya bahwa setiap sampah memiliki nilai ekonomis yang dapat dimanfaatkan, sekaligus membantu menjaga kelestarian lingkungan.
+                SIMBAS hadir sebagai solusi inovatif dalam pengelolaan sampah rumah tangga. Kami
+                percaya bahwa setiap sampah memiliki nilai ekonomis yang dapat dimanfaatkan,
+                sekaligus membantu menjaga kelestarian lingkungan.
               </p>
               <p className="text-gray-700 leading-relaxed">
-                Dengan teknologi digital, kami memudahkan masyarakat untuk menabung sampah dan memantau saldo mereka secara real-time. Bergabunglah dengan ribuan nasabah yang telah merasakan manfaatnya!
+                Dengan teknologi digital, kami memudahkan masyarakat untuk menabung sampah dan
+                memantau saldo mereka secara real-time. Bergabunglah dengan ribuan nasabah yang
+                telah merasakan manfaatnya!
               </p>
               <div className="flex items-center gap-4 bg-green-50 p-6 rounded-xl">
                 <Users className="h-12 w-12 text-green-600" />
@@ -308,7 +327,9 @@ export default function Landing() {
                 <div className="p-6">
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="text-xl font-bold">{type.name}</h3>
-                    <div className={`${type.color} w-12 h-12 rounded-lg opacity-20 group-hover:opacity-30 transition-all`}></div>
+                    <div
+                      className={`${type.color} w-12 h-12 rounded-lg opacity-20 group-hover:opacity-30 transition-all`}
+                    ></div>
                   </div>
                   <div className="text-3xl font-bold text-green-600">{type.price}</div>
                   <p className="text-gray-500 text-sm mt-2">*Harga dapat berubah sewaktu-waktu</p>
@@ -346,17 +367,29 @@ export default function Landing() {
             <div className="text-center p-8 bg-gradient-to-br from-green-50 to-blue-50 rounded-2xl">
               <MapPin className="h-12 w-12 text-green-600 mx-auto mb-4" />
               <h3 className="font-bold text-lg mb-2">Alamat</h3>
-              <p className="text-gray-600">Jl. Lingkungan Hijau No. 123<br />Jakarta Selatan, 12345</p>
+              <p className="text-gray-600">
+                Jl. Lingkungan Hijau No. 123
+                <br />
+                Jakarta Selatan, 12345
+              </p>
             </div>
             <div className="text-center p-8 bg-gradient-to-br from-green-50 to-blue-50 rounded-2xl">
               <Phone className="h-12 w-12 text-green-600 mx-auto mb-4" />
               <h3 className="font-bold text-lg mb-2">Telepon</h3>
-              <p className="text-gray-600">+62 812-3456-7890<br />+62 21-1234-5678</p>
+              <p className="text-gray-600">
+                +62 812-3456-7890
+                <br />
+                +62 21-1234-5678
+              </p>
             </div>
             <div className="text-center p-8 bg-gradient-to-br from-green-50 to-blue-50 rounded-2xl">
               <Mail className="h-12 w-12 text-green-600 mx-auto mb-4" />
               <h3 className="font-bold text-lg mb-2">Email</h3>
-              <p className="text-gray-600">info@simbas.id<br />support@simbas.id</p>
+              <p className="text-gray-600">
+                info@simbas.id
+                <br />
+                support@simbas.id
+              </p>
             </div>
           </div>
         </div>
@@ -380,10 +413,26 @@ export default function Landing() {
             <div>
               <h4 className="font-bold mb-4">Menu</h4>
               <ul className="space-y-2 text-gray-400 text-sm">
-                <li><a href="#home" className="hover:text-white">Beranda</a></li>
-                <li><a href="#tentang" className="hover:text-white">Tentang Kami</a></li>
-                <li><a href="#layanan" className="hover:text-white">Layanan</a></li>
-                <li><a href="#harga" className="hover:text-white">Harga</a></li>
+                <li>
+                  <a href="#home" className="hover:text-white">
+                    Beranda
+                  </a>
+                </li>
+                <li>
+                  <a href="#tentang" className="hover:text-white">
+                    Tentang Kami
+                  </a>
+                </li>
+                <li>
+                  <a href="#layanan" className="hover:text-white">
+                    Layanan
+                  </a>
+                </li>
+                <li>
+                  <a href="#harga" className="hover:text-white">
+                    Harga
+                  </a>
+                </li>
               </ul>
             </div>
             <div>
@@ -398,13 +447,22 @@ export default function Landing() {
             <div>
               <h4 className="font-bold mb-4">Ikuti Kami</h4>
               <div className="flex gap-4">
-                <a href="#" className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors">
+                <a
+                  href="#"
+                  className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors"
+                >
                   <Globe className="h-5 w-5" />
                 </a>
-                <a href="#" className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors">
+                <a
+                  href="#"
+                  className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors"
+                >
                   <Camera className="h-5 w-5" />
                 </a>
-                <a href="#" className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors">
+                <a
+                  href="#"
+                  className="bg-gray-800 p-3 rounded-full hover:bg-green-600 transition-colors"
+                >
                   <MessageCircle className="h-5 w-5" />
                 </a>
               </div>

@@ -17,11 +17,15 @@ const STATUS_STYLE: Record<PickupStatus, string> = {
 
 const STATUS_OPTIONS: PickupStatus[] = ['PENDING', 'SCHEDULED', 'COMPLETED', 'CANCELLED'];
 
+const PAGE_SIZE = 20;
+
 export default function Pickups() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [pickups, setPickups] = useState<PickupRequest[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -33,9 +37,13 @@ export default function Pickups() {
 
     (async () => {
       try {
-        const { data } = await api.get<{ pickups: PickupRequest[] }>('/pickups');
+        const { data } = await api.get<{ pickups: PickupRequest[]; nextCursor: string | null }>(
+          '/pickups',
+          { params: { limit: PAGE_SIZE } },
+        );
         if (!active) return;
         setPickups(data.pickups);
+        setNextCursor(data.nextCursor);
       } catch (err) {
         if (active) setError(getApiErrorMessage(err, 'Gagal memuat permintaan penjemputan.'));
       } finally {
@@ -47,6 +55,24 @@ export default function Pickups() {
       active = false;
     };
   }, []);
+
+  async function handleLoadMore() {
+    if (!nextCursor) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const { data } = await api.get<{ pickups: PickupRequest[]; nextCursor: string | null }>(
+        '/pickups',
+        { params: { cursor: nextCursor, limit: PAGE_SIZE } },
+      );
+      setPickups((prev) => [...prev, ...data.pickups]);
+      setNextCursor(data.nextCursor);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal memuat lebih banyak penjemputan.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function patchPickup(id: string, body: { status?: PickupStatus; scheduledAt?: string }) {
     setBusyId(id);
@@ -64,7 +90,9 @@ export default function Pickups() {
   return (
     <AppShell
       title="Permintaan Penjemputan"
-      subtitle={isOfficer ? 'Kelola jadwal & status penjemputan' : 'Ajukan dan pantau penjemputan sampah'}
+      subtitle={
+        isOfficer ? 'Kelola jadwal & status penjemputan' : 'Ajukan dan pantau penjemputan sampah'
+      }
     >
       <div className="mb-6 flex justify-end">
         <Link
@@ -84,7 +112,11 @@ export default function Pickups() {
         </p>
       )}
 
-      {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && pickups.length === 0 && (
         <div className="bg-white rounded-2xl shadow p-6 text-gray-500">
@@ -164,6 +196,19 @@ export default function Pickups() {
           </div>
         ))}
       </div>
+
+      {nextCursor && (
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="px-5 py-2.5 rounded-full font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 transition-colors"
+          >
+            {loadingMore ? 'Memuat...' : 'Muat lebih banyak'}
+          </button>
+        </div>
+      )}
     </AppShell>
   );
 }

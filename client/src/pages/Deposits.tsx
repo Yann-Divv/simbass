@@ -8,6 +8,8 @@ import { formatDateTime, formatWeight, rupiah } from '../lib/format';
 import type { Deposit, DepositStatus } from '../lib/types';
 import { useAuth } from '../context/AuthContext';
 
+const PAGE_SIZE = 20;
+
 const STATUS_STYLE: Record<DepositStatus, string> = {
   COMPLETED: 'bg-green-100 text-green-700',
   PENDING: 'bg-amber-100 text-amber-700',
@@ -18,20 +20,48 @@ export default function Deposits() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const createdCode = searchParams.get('created');
   const isOfficer = user?.role === 'PETUGAS' || user?.role === 'ADMIN';
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleCancel(deposit: Deposit) {
+    if (
+      !window.confirm(
+        `Batalkan setoran ${deposit.code}? Saldo dan poin nasabah akan ditarik kembali.`,
+      )
+    ) {
+      return;
+    }
+    setBusyId(deposit.id);
+    setActionError(null);
+    try {
+      const { data } = await api.post<{ deposit: Deposit }>(`/deposits/${deposit.id}/cancel`);
+      setDeposits((prev) => prev.map((item) => (item.id === deposit.id ? data.deposit : item)));
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Gagal membatalkan setoran.'));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
 
     (async () => {
       try {
-        const { data } = await api.get<{ deposits: Deposit[] }>('/deposits');
+        const { data } = await api.get<{ deposits: Deposit[]; nextCursor: string | null }>(
+          '/deposits',
+          { params: { limit: PAGE_SIZE } },
+        );
         if (!active) return;
         setDeposits(data.deposits);
+        setNextCursor(data.nextCursor);
       } catch (err) {
         if (active) setError(getApiErrorMessage(err, 'Gagal memuat daftar setoran.'));
       } finally {
@@ -43,6 +73,24 @@ export default function Deposits() {
       active = false;
     };
   }, []);
+
+  async function handleLoadMore() {
+    if (!nextCursor) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const { data } = await api.get<{ deposits: Deposit[]; nextCursor: string | null }>(
+        '/deposits',
+        { params: { cursor: nextCursor, limit: PAGE_SIZE } },
+      );
+      setDeposits((prev) => [...prev, ...data.deposits]);
+      setNextCursor(data.nextCursor);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal memuat lebih banyak setoran.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <AppShell
@@ -70,7 +118,15 @@ export default function Deposits() {
       {loading && <p className="text-gray-500">Memuat daftar setoran...</p>}
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+        <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      {actionError && (
+        <p role="alert" className="mb-6 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {actionError}
+        </p>
       )}
 
       {!loading && !error && deposits.length === 0 && (
@@ -90,11 +146,23 @@ export default function Deposits() {
                   {isOfficer && ` \u00b7 ${deposit.user.name}`}
                 </p>
               </div>
-              <span
-                className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLE[deposit.status]}`}
-              >
-                {deposit.status}
-              </span>
+              <div className="flex flex-col items-end gap-2">
+                <span
+                  className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLE[deposit.status]}`}
+                >
+                  {deposit.status}
+                </span>
+                {isOfficer && deposit.status === 'COMPLETED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancel(deposit)}
+                    disabled={busyId === deposit.id}
+                    className="text-xs font-medium text-red-600 hover:text-red-700 disabled:opacity-50"
+                  >
+                    {busyId === deposit.id ? 'Membatalkan...' : 'Batalkan'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
@@ -102,7 +170,10 @@ export default function Deposits() {
                 Berat: <span className="font-medium">{formatWeight(deposit.totalWeight)}</span>
               </span>
               <span>
-                Nilai: <span className="font-medium text-green-600">{rupiah.format(deposit.totalAmount)}</span>
+                Nilai:{' '}
+                <span className="font-medium text-green-600">
+                  {rupiah.format(deposit.totalAmount)}
+                </span>
               </span>
               {deposit.officer && <span>Petugas: {deposit.officer.name}</span>}
             </div>
@@ -118,7 +189,9 @@ export default function Deposits() {
                       {item.wasteType.name} &middot; {formatWeight(item.weight)} @{' '}
                       {rupiah.format(item.pricePerKg)}/kg
                     </span>
-                    <span className="font-medium text-gray-800">{rupiah.format(item.subtotal)}</span>
+                    <span className="font-medium text-gray-800">
+                      {rupiah.format(item.subtotal)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -130,6 +203,19 @@ export default function Deposits() {
           </div>
         ))}
       </div>
+
+      {nextCursor && (
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="px-5 py-2.5 rounded-full font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 transition-colors"
+          >
+            {loadingMore ? 'Memuat...' : 'Muat lebih banyak'}
+          </button>
+        </div>
+      )}
     </AppShell>
   );
 }

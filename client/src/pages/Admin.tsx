@@ -72,7 +72,11 @@ export default function Admin() {
 
             const base = 'bg-white rounded-2xl shadow p-5 flex items-center gap-4';
             return item.to ? (
-              <Link key={item.label} to={item.to} className={`${base} hover:shadow-md transition-shadow`}>
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`${base} hover:shadow-md transition-shadow`}
+              >
                 {card}
               </Link>
             ) : (

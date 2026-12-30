@@ -74,7 +74,7 @@ export interface UserPoints {
   points: number;
 }
 
-export type WithdrawalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
+export type WithdrawalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'CANCELLED';
 
 export interface Withdrawal {
   id: string;

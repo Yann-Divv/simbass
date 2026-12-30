@@ -47,14 +47,13 @@ export default function Register() {
           </span>
         </div>
         <h1 className="text-2xl font-bold text-center mb-2">Daftar Nasabah Baru</h1>
-        <p className="text-center text-gray-500 mb-8">
-          Mulai ubah sampah Anda menjadi tabungan.
-        </p>
+        <p className="text-center text-gray-500 mb-8">Mulai ubah sampah Anda menjadi tabungan.</p>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <input
             type="text"
             required
+            aria-label="Nama lengkap"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Nama lengkap"
@@ -64,6 +63,7 @@ export default function Register() {
             type="email"
             required
             autoComplete="email"
+            aria-label="Email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="Email"
@@ -71,6 +71,7 @@ export default function Register() {
           />
           <input
             type="tel"
+            aria-label="Nomor telepon (opsional)"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="Nomor telepon (opsional)"
@@ -80,6 +81,7 @@ export default function Register() {
             type="password"
             required
             autoComplete="new-password"
+            aria-label="Kata sandi"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Kata sandi (min. 8 karakter)"
@@ -87,7 +89,9 @@ export default function Register() {
           />
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+            <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+              {error}
+            </p>
           )}
 
           <button

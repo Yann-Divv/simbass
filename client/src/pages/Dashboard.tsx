@@ -59,7 +59,9 @@ export default function Dashboard() {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <p className="text-gray-500 text-sm">Saldo tabungan</p>
-              <p className="text-3xl font-bold text-green-600">{rupiah.format(user?.balance ?? 0)}</p>
+              <p className="text-3xl font-bold text-green-600">
+                {rupiah.format(user?.balance ?? 0)}
+              </p>
             </div>
             <div className="text-right">
               <p className="text-gray-500 text-sm">Poin reward</p>
@@ -67,7 +69,8 @@ export default function Dashboard() {
             </div>
           </div>
           <p className="text-gray-400 text-sm mt-2">
-            Saldo bersumber dari buku besar (ledger) transaksi Anda. Poin diperoleh otomatis dari setiap setoran.
+            Saldo bersumber dari buku besar (ledger) transaksi Anda. Poin diperoleh otomatis dari
+            setiap setoran.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -83,7 +86,11 @@ export default function Dashboard() {
 
             const base = 'bg-white rounded-2xl shadow p-5 flex items-center gap-4';
             return item.to ? (
-              <Link key={item.label} to={item.to} className={`${base} hover:shadow-md transition-shadow`}>
+              <Link
+                key={item.label}
+                to={item.to}
+                className={`${base} hover:shadow-md transition-shadow`}
+              >
                 {card}
               </Link>
             ) : (

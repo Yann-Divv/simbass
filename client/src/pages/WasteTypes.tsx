@@ -116,7 +116,9 @@ export default function WasteTypes() {
       const { data } = await api.patch<{ wasteType: WasteType }>(`/waste-types/${wasteType.id}`, {
         isActive: !wasteType.isActive,
       });
-      setWasteTypes((list) => list.map((item) => (item.id === data.wasteType.id ? data.wasteType : item)));
+      setWasteTypes((list) =>
+        list.map((item) => (item.id === data.wasteType.id ? data.wasteType : item)),
+      );
     } catch (err) {
       setError(getApiErrorMessage(err, 'Gagal mengubah status.'));
     }
@@ -125,7 +127,9 @@ export default function WasteTypes() {
   return (
     <AppShell
       title="Jenis & Harga Sampah"
-      subtitle={isAdmin ? 'Kelola master jenis sampah dan harga per kg' : 'Daftar jenis sampah dan harga'}
+      subtitle={
+        isAdmin ? 'Kelola master jenis sampah dan harga per kg' : 'Daftar jenis sampah dan harga'
+      }
       tone="dark"
     >
       {loading && <p className="text-gray-500">Memuat jenis sampah...</p>}
@@ -159,7 +163,9 @@ export default function WasteTypes() {
 
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Harga per kg (Rp)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Harga per kg (Rp)
+              </label>
               <input
                 type="number"
                 min="0"
@@ -203,7 +209,11 @@ export default function WasteTypes() {
         </form>
       )}
 
-      {error && <p className="mb-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
       {notice && (
         <p className="mb-4 text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">{notice}</p>
       )}

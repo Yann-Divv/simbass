@@ -32,7 +32,7 @@ simbas-website/
 ├── client/               # Frontend (Vite + React)
 │   └── src/
 │       ├── pages/        # Landing, Login, Dashboard, Admin, Ledger, Deposits, Withdrawals, Pickups, Nasabah, WasteTypes, Reports, Points
-│       ├── components/   # ProtectedRoute, AppShell
+│       ├── components/   # ProtectedRoute, AppShell, ErrorBoundary
 │       ├── context/      # AuthContext
 │       ├── lib/          # axios instance, format, tipe
 │       └── App.tsx       # definisi routing
@@ -40,11 +40,12 @@ simbas-website/
 │   ├── prisma/           # schema.prisma, migrations/, seed.ts
 │   └── src/
 │       ├── config/       # validasi env
-│       ├── lib/          # Prisma client
+│       ├── lib/          # Prisma client, logger (pino)
 │       ├── schemas/      # validasi Zod
-│       ├── services/     # logika bisnis (auth, deposit, ledger)
-│       ├── middlewares/  # auth (RBAC), errorHandler, notFound
+│       ├── services/     # logika bisnis (auth, deposit, ledger, pickup)
+│       ├── middlewares/  # auth (RBAC), errorHandler, notFound, rateLimit
 │       └── routes/       # definisi endpoint
+├── package.json          # script monorepo (dev, build, lint, format)
 ├── docker-compose.yml    # PostgreSQL + Adminer
 └── README.md
 ```
@@ -102,6 +103,35 @@ simbas-website/
    ```
    Request ke `/api` otomatis diproxy ke backend (lihat `client/vite.config.ts`).
 
+## Perintah Monorepo
+
+`package.json` di root merangkum perintah `client` + `server` (memakai `concurrently`
+untuk menjalankan keduanya sekaligus). Jalankan `npm install` di root sekali untuk
+memasang `concurrently`, lalu:
+
+| Perintah                 | Kegunaan                                                    |
+| ------------------------ | ----------------------------------------------------------- |
+| `npm run install:all`    | Pasang dependensi `server` dan `client`                     |
+| `npm run dev`            | Jalankan backend (:4000) + frontend (:5173) bersamaan       |
+| `npm run build`          | Build `server` (tsc) lalu `client` (tsc + vite build)       |
+| `npm run lint`           | Jalankan ESLint di `server` lalu `client`                   |
+| `npm run lint:fix`       | ESLint dengan perbaikan otomatis                            |
+| `npm run format`         | Rapikan format kode (Prettier) di `server` + `client`       |
+| `npm run format:check`   | Periksa kepatuhan format tanpa mengubah berkas              |
+
+Setiap paket tetap bisa dijalankan langsung dari direktorinya (mis. `cd server && npm run dev`).
+
+## Kualitas Kode
+
+- **ESLint (flat config)** di `server/eslint.config.js` dan `client/eslint.config.js`
+  (`typescript-eslint`; untuk `client` ditambah aturan React Hooks & React Refresh).
+- **Prettier** dengan konfigurasi seragam (`.prettierrc.json`): kutip tunggal, titik koma,
+  lebar 100, dan trailing comma.
+- **TypeScript** dipatok ke **6.x** pada `client` maupun `server` agar seragam dan kompatibel
+  dengan `typescript-eslint` (paket ini belum mendukung TypeScript 7).
+- **Error Boundary** di sisi klien menangkap error saat render dan menampilkan fallback,
+  bukan layar kosong.
+
 ## Model Data
 
 Skema Prisma ada di `server/prisma/schema.prisma`. Ringkasannya:
@@ -117,6 +147,7 @@ Skema Prisma ada di `server/prisma/schema.prisma`. Ringkasannya:
 | `LedgerEntry`   | Buku besar saldo; **sumber kebenaran** saldo (`balanceAfter`)              |
 | `PointEntry`    | Buku poin reward; **sumber kebenaran** poin (`balanceAfter`)               |
 | `PickupRequest` | Permintaan penjemputan sampah ke alamat nasabah                            |
+| `RefreshToken`  | Sesi refresh token (hash SHA-256) untuk rotasi & pencabutan sesi           |
 
 **Arsitektur saldo (ledger-based):** setiap perubahan saldo dicatat sebagai baris
 `LedgerEntry` (tipe `DEPOSIT` / `WITHDRAWAL` / `BONUS` / `ADJUSTMENT`) beserta
@@ -140,15 +171,35 @@ Semua endpoint di bawah ini berada di prefix `/api`.
 | ------ | ---------------- | ------------------ | ------------------------------------------------------- |
 | POST   | `/auth/register` | Publik             | Daftar nasabah baru; mengembalikan access token + user  |
 | POST   | `/auth/login`    | Publik             | Masuk; set refresh token (cookie httpOnly) + access token |
-| POST   | `/auth/refresh`  | Butuh cookie       | Perbarui access token memakai refresh token            |
-| POST   | `/auth/logout`   | Publik             | Hapus cookie refresh token                              |
+| POST   | `/auth/refresh`  | Butuh cookie       | Rotasi refresh token; set access token baru (deteksi reuse) |
+| POST   | `/auth/logout`   | Publik             | Cabut refresh token di DB + hapus cookie                |
 | GET    | `/auth/me`       | Terautentikasi     | Data pengguna yang sedang masuk                         |
 | GET    | `/users`         | PETUGAS / ADMIN    | Daftar pengguna; dapat difilter `?role=NASABAH`        |
 
 Autentikasi memakai **access token JWT** (dikirim via header `Authorization: Bearer <token>`,
 disimpan di memori frontend) dan **refresh token JWT** di cookie `httpOnly` (path `/api/auth`).
 Middleware `requireAuth` memvalidasi access token, sedangkan `requireRole(...)` membatasi endpoint
-berdasarkan role (`NASABAH` / `PETUGAS` / `ADMIN`).
+berdasarkan role (`NASABAH` / `PETUGAS` / `ADMIN`). Endpoint `login`/`register` dilindungi
+**rate limiting** (10 permintaan/menit per IP).
+
+**Refresh token rotation:** setiap refresh token disimpan sebagai hash SHA-256 di tabel
+`RefreshToken`. Saat `/auth/refresh` dipanggil, token lama langsung dicabut dan token baru
+diterbitkan. Bila token yang **sudah dicabut** dipakai kembali (indikasi pencurian token),
+seluruh sesi pengguna dicabut. `logout` mencabut token aktif di database, bukan sekadar
+menghapus cookie.
+
+### Pagination (cursor)
+
+Semua endpoint daftar yang mengembalikan banyak baris memakai **pagination berbasis cursor**:
+
+- Query: `?cursor=<id>&limit=<1..100>` (`limit` default `20`). Permintaan pertama tanpa `cursor`.
+- Respons menyertakan `nextCursor`: sebuah string id untuk halaman berikutnya, atau `null` bila
+  sudah di halaman terakhir.
+- Contoh: `GET /api/deposits?limit=20`, lalu `GET /api/deposits?cursor=<nextCursor>&limit=20`.
+
+Endpoint ber-cursor: `GET /deposits`, `GET /withdrawals`, `GET /ledger`, `GET /points`,
+`GET /pickups`. Gunakan `nextCursor` dari respons sebagai `cursor` pada permintaan berikutnya
+sampai bernilai `null`.
 
 ### Transaksi (setoran, penarikan & saldo)
 
@@ -158,9 +209,11 @@ berdasarkan role (`NASABAH` / `PETUGAS` / `ADMIN`).
 | GET    | `/deposits`          | Terautentikasi    | Daftar setoran; nasabah melihat miliknya, petugas/admin melihat semua |
 | POST   | `/deposits`          | PETUGAS / ADMIN   | Catat setoran (nasabah, jenis sampah, berat) → update saldo + ledger |
 | GET    | `/deposits/:id`      | Terautentikasi    | Detail satu setoran (nasabah hanya miliknya)                      |
+| POST   | `/deposits/:id/cancel` | PETUGAS / ADMIN | Batalkan setoran → tarik kembali saldo + poin + entri ledger `ADJUSTMENT` |
 | GET    | `/withdrawals`       | Terautentikasi    | Daftar penarikan; nasabah melihat miliknya, petugas/admin melihat semua |
 | POST   | `/withdrawals`       | PETUGAS / ADMIN   | Catat penarikan saldo → potong saldo + ledger                     |
 | GET    | `/withdrawals/:id`   | Terautentikasi    | Detail satu penarikan (nasabah hanya miliknya)                    |
+| POST   | `/withdrawals/:id/cancel` | PETUGAS / ADMIN | Batalkan penarikan → kembalikan saldo + entri ledger `ADJUSTMENT` |
 | GET    | `/ledger`            | Terautentikasi    | Riwayat saldo (buku besar); petugas/admin dapat filter `?userId=` |
 
 Contoh membuat setoran (`POST /api/deposits`):
@@ -195,6 +248,16 @@ Setiap setoran & penarikan dijalankan dalam satu transaksi database:
   (`updateMany ... where balance >= amount`, mencegah saldo negatif), lalu menulis satu
   `LedgerEntry` (`type: WITHDRAWAL`, `amount` negatif). Saldo berkurang seketika saat petugas
   mencatat penarikan.
+- **Pembatalan setoran** (`POST /deposits/:id/cancel`) menarik kembali saldo (`balance >= totalAmount`)
+  dan poin yang pernah diberikan, menulis `LedgerEntry`/`PointEntry` pembalik, lalu mengubah status
+  setoran menjadi `CANCELLED` — semuanya atomik. Gagal bila saldo/poin nasabah tidak mencukupi.
+- **Pembatalan penarikan** (`POST /withdrawals/:id/cancel`) mengembalikan saldo ke nasabah,
+  menulis `LedgerEntry` pembalik (`type: ADJUSTMENT`, `amount` positif), dan mengubah status
+  penarikan menjadi `CANCELLED`.
+
+Operasi tulis menerima target hanya untuk pengguna berrole `NASABAH` (petugas/admin tidak dapat
+menjadi tujuan setoran/penarikan). Kode transaksi (`SET-`/`WDR-`/`PKP-`) dibuat dengan CSPRNG dan
+diulang otomatis bila terjadi tabrakan.
 
 ### Penjemputan sampah
 
@@ -216,6 +279,13 @@ Contoh mengajukan penjemputan (`POST /api/pickups`):
 ```
 
 Permintaan baru berstatus `PENDING`; petugas/admin menetapkan jadwal dan mengubah statusnya.
+Perubahan status mengikuti **alur yang tervalidasi** (state machine):
+
+- `PENDING` → `SCHEDULED` atau `CANCELLED`
+- `SCHEDULED` → `COMPLETED` atau `CANCELLED`
+- `COMPLETED` dan `CANCELLED` bersifat final (tidak dapat diubah lagi)
+
+Transisi di luar alur tersebut ditolak dengan `400`.
 
 ### Master data (jenis sampah & nasabah)
 
@@ -270,7 +340,8 @@ Poin diperoleh **otomatis dari setoran** (1 poin per Rp1.000 nilai setoran). Con
       "description": "Poin dari setoran DEP-20261230-0001",
       "createdAt": "2026-12-30T15:20:00.000Z"
     }
-  ]
+  ],
+  "nextCursor": null
 }
 ```
 

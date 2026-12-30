@@ -51,7 +51,12 @@ api.interceptors.response.use(
     const original = error.config as RetriableConfig | undefined;
     const url = original?.url ?? '';
 
-    if (error.response?.status === 401 && original && !original._retry && !url.startsWith('/auth/')) {
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !url.startsWith('/auth/')
+    ) {
       original._retry = true;
 
       if (!refreshPromise) {

@@ -40,15 +40,14 @@ export default function Login() {
           </span>
         </div>
         <h1 className="text-2xl font-bold text-center mb-2">Masuk ke Akun</h1>
-        <p className="text-center text-gray-500 mb-8">
-          Kelola tabungan sampah Anda dengan mudah.
-        </p>
+        <p className="text-center text-gray-500 mb-8">Kelola tabungan sampah Anda dengan mudah.</p>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <input
             type="email"
             required
             autoComplete="email"
+            aria-label="Email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="Email"
@@ -58,6 +57,7 @@ export default function Login() {
             type="password"
             required
             autoComplete="current-password"
+            aria-label="Kata sandi"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Kata sandi"
@@ -65,7 +65,9 @@ export default function Login() {
           />
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+            <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
+              {error}
+            </p>
           )}
 
           <button

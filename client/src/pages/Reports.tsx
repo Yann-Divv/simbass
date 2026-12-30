@@ -42,12 +42,8 @@ export default function Reports() {
     };
   }, []);
 
-  const maxDay = summary
-    ? Math.max(1, ...summary.depositsByDay.map((day) => day.amount))
-    : 1;
-  const maxTop = summary
-    ? Math.max(1, ...summary.topWasteTypes.map((item) => item.amount))
-    : 1;
+  const maxDay = summary ? Math.max(1, ...summary.depositsByDay.map((day) => day.amount)) : 1;
+  const maxTop = summary ? Math.max(1, ...summary.topWasteTypes.map((item) => item.amount)) : 1;
 
   return (
     <AppShell title="Laporan & Statistik" subtitle="Ringkasan aktivitas bank sampah" tone="dark">
