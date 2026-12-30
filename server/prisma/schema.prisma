@@ -1,0 +1,218 @@
+// SIMBAS - Prisma schema
+// Bank Sampah Digital
+//
+// Catatan Prisma 7:
+// - URL koneksi TIDAK ditulis di sini, melainkan di prisma.config.ts.
+// - Runtime memakai driver adapter (lihat src/lib/prisma.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Peran pengguna dalam sistem.
+enum Role {
+  NASABAH
+  PETUGAS
+  ADMIN
+}
+
+enum DepositStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum PickupStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+/// Jenis mutasi pada buku tabungan (ledger).
+enum LedgerType {
+  DEPOSIT // setoran sampah (saldo bertambah)
+  WITHDRAWAL // penarikan saldo (saldo berkurang)
+  BONUS // bonus/insentif (saldo bertambah)
+  ADJUSTMENT // koreksi manual (bisa + / -)
+}
+
+/// Pengguna: nasabah, petugas, atau admin.
+model User {
+  id           String  @id @default(cuid())
+  name         String
+  email        String  @unique
+  phone        String? @unique
+  passwordHash String
+  role         Role    @default(NASABAH)
+  address      String?
+
+  /// Cache saldo (sumber kebenaran tetap LedgerEntry). Satuan rupiah.
+  balance Int @default(0)
+
+  unitId String?
+  unit   Unit?   @relation(fields: [unitId], references: [id])
+
+  depositsMade     Deposit[]     @relation("NasabahDeposits")
+  depositsVerified Deposit[]     @relation("OfficerDeposits")
+  ledgerEntries    LedgerEntry[]
+  withdrawals      Withdrawal[]
+  pickupRequests   PickupRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+  @@index([unitId])
+}
+
+/// Titik pengumpulan / unit bank sampah.
+model Unit {
+  id      String  @id @default(cuid())
+  name    String
+  address String
+  phone   String?
+
+  users    User[]
+  deposits Deposit[]
+
+  createdAt DateTime @default(now())
+}
+
+/// Master jenis sampah beserta harga per satuan.
+model WasteType {
+  id         String  @id @default(cuid())
+  name       String  @unique
+  pricePerKg Int
+  unit       String  @default("kg")
+  isActive   Boolean @default(true)
+
+  items DepositItem[]
+
+  createdAt DateTime @default(now())
+}
+
+/// Transaksi setoran sampah. Satu setoran dapat berisi banyak jenis sampah.
+model Deposit {
+  id   String @id @default(cuid())
+  code String @unique
+
+  userId    String
+  user      User    @relation("NasabahDeposits", fields: [userId], references: [id])
+  unitId    String?
+  unit      Unit?   @relation(fields: [unitId], references: [id])
+  officerId String?
+  officer   User?   @relation("OfficerDeposits", fields: [officerId], references: [id])
+
+  totalWeight Decimal       @default(0) @db.Decimal(10, 2)
+  totalAmount Int           @default(0)
+  status      DepositStatus @default(COMPLETED)
+  photoUrl    String?
+  note        String?
+
+  items       DepositItem[]
+  ledgerEntry LedgerEntry?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([unitId])
+  @@index([createdAt])
+}
+
+/// Rincian satu jenis sampah dalam sebuah setoran.
+model DepositItem {
+  id String @id @default(cuid())
+
+  depositId String
+  deposit   Deposit @relation(fields: [depositId], references: [id], onDelete: Cascade)
+
+  wasteTypeId String
+  wasteType   WasteType @relation(fields: [wasteTypeId], references: [id])
+
+  weight     Decimal @db.Decimal(10, 2)
+  pricePerKg Int
+  subtotal   Int
+
+  @@index([depositId])
+  @@index([wasteTypeId])
+}
+
+/// Permintaan penarikan saldo oleh nasabah.
+model Withdrawal {
+  id   String @id @default(cuid())
+  code String @unique
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  amount        Int
+  status        WithdrawalStatus @default(PENDING)
+  method        String?
+  approvedById  String?
+  note          String?
+
+  ledgerEntry LedgerEntry?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+/// Buku besar (ledger) saldo. Sumber kebenaran mutasi tabungan.
+/// amount positif = masuk, negatif = keluar. balanceAfter = saldo setelah mutasi.
+model LedgerEntry {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  type         LedgerType
+  amount       Int
+  balanceAfter Int
+  description  String?
+
+  depositId    String?    @unique
+  deposit      Deposit?   @relation(fields: [depositId], references: [id])
+  withdrawalId String?    @unique
+  withdrawal   Withdrawal? @relation(fields: [withdrawalId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+/// Permintaan penjemputan sampah.
+model PickupRequest {
+  id   String @id @default(cuid())
+  code String @unique
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  address     String
+  scheduledAt DateTime?
+  status      PickupStatus @default(PENDING)
+  note        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}

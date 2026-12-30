@@ -1,0 +1,98 @@
+import { Routes, Route } from 'react-router-dom';
+import Landing from './pages/Landing';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Dashboard from './pages/Dashboard';
+import Admin from './pages/Admin';
+import Ledger from './pages/Ledger';
+import Deposits from './pages/Deposits';
+import DepositNew from './pages/DepositNew';
+import Withdrawals from './pages/Withdrawals';
+import WithdrawalNew from './pages/WithdrawalNew';
+import Pickups from './pages/Pickups';
+import PickupNew from './pages/PickupNew';
+import NotFound from './pages/NotFound';
+import ProtectedRoute from './components/ProtectedRoute';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <Admin />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ledger"
+        element={
+          <ProtectedRoute>
+            <Ledger />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/deposits"
+        element={
+          <ProtectedRoute>
+            <Deposits />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/deposits/new"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <DepositNew />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/withdrawals"
+        element={
+          <ProtectedRoute>
+            <Withdrawals />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/withdrawals/new"
+        element={
+          <ProtectedRoute roles={['PETUGAS', 'ADMIN']}>
+            <WithdrawalNew />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/pickups"
+        element={
+          <ProtectedRoute>
+            <Pickups />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/pickups/new"
+        element={
+          <ProtectedRoute>
+            <PickupNew />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
