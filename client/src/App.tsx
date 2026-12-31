@@ -2,6 +2,8 @@ import { Routes, Route } from 'react-router-dom';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
 import Dashboard from './pages/Dashboard';
 import Admin from './pages/Admin';
 import Ledger from './pages/Ledger';
@@ -24,6 +26,8 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/syarat-ketentuan" element={<Terms />} />
+      <Route path="/kebijakan-privasi" element={<Privacy />} />
       <Route
         path="/dashboard"
         element={

@@ -12,6 +12,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -87,6 +88,40 @@ export default function Register() {
             placeholder="Kata sandi (min. 8 karakter)"
             className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none"
           />
+
+          <div className="flex items-start gap-3 rounded-xl bg-gray-50 px-4 py-3">
+            <input
+              type="checkbox"
+              id="setuju-syarat"
+              name="setuju-syarat"
+              required
+              checked={agreed}
+              onChange={(event) => setAgreed(event.target.checked)}
+              aria-label="Saya menyetujui Syarat dan Ketentuan serta Kebijakan Privasi yang berlaku"
+              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-green-600 accent-green-600 focus:ring-2 focus:ring-green-200"
+            />
+            <p className="text-sm leading-relaxed text-gray-600">
+              <label htmlFor="setuju-syarat" className="cursor-pointer">
+                Saya menyetujui{' '}
+              </label>
+              <Link
+                to="/syarat-ketentuan"
+                className="font-medium text-green-600 hover:underline"
+              >
+                Syarat dan Ketentuan
+              </Link>{' '}
+              &amp;{' '}
+              <Link
+                to="/kebijakan-privasi"
+                className="font-medium text-green-600 hover:underline"
+              >
+                Kebijakan Privasi
+              </Link>{' '}
+              <label htmlFor="setuju-syarat" className="cursor-pointer">
+                yang berlaku
+              </label>
+            </p>
+          </div>
 
           {error && (
             <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
