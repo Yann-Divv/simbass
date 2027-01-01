@@ -159,7 +159,7 @@ export default function Terms() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Syarat dan Ketentuan</h1>
-              <p className="text-sm text-gray-400">Terakhir diperbarui: 31 Desember 2026</p>
+              <p className="text-sm text-gray-400">Terakhir diperbarui: 31 Desember 2025</p>
             </div>
           </div>
 

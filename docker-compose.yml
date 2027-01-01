@@ -5,11 +5,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: simbas
-      POSTGRES_PASSWORD: simbas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-simbas}
       POSTGRES_DB: simbas
-    # Host port 5433 untuk menghindari bentrok dengan PostgreSQL lokal (5432)
+    # Host port 5433 untuk menghindari bentrok dengan PostgreSQL lokal (5432).
+    # Diikat ke 127.0.0.1 agar tidak terekspos ke jaringan luar.
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - simbas-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -18,12 +19,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # Adminer hanya untuk pengembangan lokal (diikat ke localhost, jangan
+  # diekspos ke publik di produksi).
   adminer:
     image: adminer:latest
     container_name: simbas-adminer
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy

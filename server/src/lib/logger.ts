@@ -7,6 +7,20 @@ import { env } from '../config/env.js';
  */
 export const logger = pino({
   level: env.LOG_LEVEL,
+  // Jangan pernah tulis data sensitif (kredensial, token, cookie) ke log.
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'res.headers["set-cookie"]',
+      'password',
+      'passwordHash',
+      'token',
+      'accessToken',
+      'refreshToken',
+    ],
+    censor: '[redacted]',
+  },
   ...(env.NODE_ENV === 'development'
     ? {
         transport: {

@@ -10,7 +10,12 @@ import {
   storeRefreshToken,
 } from '../services/refreshToken.service.js';
 import { requireAuth } from '../middlewares/auth.js';
-import { authRateLimiter } from '../middlewares/rateLimit.js';
+import {
+  assertLoginAllowed,
+  authRateLimiter,
+  clearLoginFailures,
+  registerLoginFailure,
+} from '../middlewares/rateLimit.js';
 import { HttpError } from '../utils/httpError.js';
 
 export const authRouter = Router();
@@ -52,7 +57,18 @@ authRouter.post('/register', authRateLimiter, async (req, res) => {
 
 authRouter.post('/login', authRateLimiter, async (req, res) => {
   const input = loginSchema.parse(req.body);
-  const user = await authenticateUser(input);
+
+  // Tolak lebih awal bila akun sedang terkunci akibat kegagalan beruntun.
+  assertLoginAllowed(input.email);
+
+  const user = await authenticateUser(input).catch((err: unknown) => {
+    if (err instanceof HttpError && err.statusCode === 401) {
+      registerLoginFailure(input.email);
+    }
+    throw err;
+  });
+  clearLoginFailures(input.email);
+
   const { accessToken, refreshToken } = issueTokens(user);
 
   await storeRefreshToken(user.id, refreshToken);
